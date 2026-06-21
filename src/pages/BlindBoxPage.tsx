@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Box, Sparkles, Coins } from 'lucide-react';
+import { Box, Sparkles, Coins, Shield, BarChart3 } from 'lucide-react';
 import { PageContainer } from '../components/PageContainer';
 import { PartCard } from '../components/PartCard';
 import { Modal } from '../components/Modal';
@@ -8,6 +8,8 @@ import { useGameStore } from '../store/useGameStore';
 import { BLIND_BOX_PRICES } from '../data/defaultConfig';
 import type { Rarity, Part } from '../types';
 import { getRarityBorderClass } from '../utils/helpers';
+
+const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 const boxTypes: { type: Rarity; name: string; description: string; particles: number }[] = [
   { type: 'common', name: '基础盲盒', description: '包含2个随机零件', particles: 2 },
@@ -22,11 +24,14 @@ export function BlindBoxPage() {
   const [isAnimating, setIsAnimating] = useState(false);
   const [revealedParts, setRevealedParts] = useState<Part[]>([]);
   const [showResult, setShowResult] = useState(false);
+  const [triggeredPity, setTriggeredPity] = useState(false);
+  const [pityRarity, setPityRarity] = useState<Rarity | null>(null);
 
   const config = useGameStore((s) => s.config);
   const credits = useGameStore((s) => s.credits);
   const openBlindBox = useGameStore((s) => s.openBlindBox);
   const addPart = useGameStore((s) => s.addPart);
+  const blindBoxPity = useGameStore((s) => s.blindBoxPity);
 
   const handleOpenBox = (type: Rarity) => {
     const price = BLIND_BOX_PRICES[type];
@@ -36,15 +41,19 @@ export function BlindBoxPage() {
     setIsAnimating(true);
     setRevealedParts([]);
     setShowResult(false);
+    setTriggeredPity(false);
+    setPityRarity(null);
 
     setTimeout(() => {
-      const parts = openBlindBox(type);
-      if (parts.length === 0) {
+      const result = openBlindBox(type);
+      if (result.parts.length === 0) {
         setIsAnimating(false);
         setOpeningBox(null);
         return;
       }
-      setRevealedParts(parts);
+      setRevealedParts(result.parts);
+      setTriggeredPity(result.triggeredPity);
+      setPityRarity(result.pityRarity);
       setIsAnimating(false);
       setShowResult(true);
     }, 2000);
@@ -128,12 +137,52 @@ export function BlindBoxPage() {
                   {box.description}
                 </p>
 
-                <div className="flex items-center justify-center gap-2 mb-4">
+                <div className="flex items-center justify-center gap-2 mb-3">
                   <Coins className="w-4 h-4 text-neon-orange" />
                   <span className="font-mono font-bold text-neon-orange">
                     {price}
                   </span>
                 </div>
+
+                {box.type !== 'legendary' && (
+                  <div className="mb-3">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-white/60 flex items-center gap-1">
+                        <Shield className="w-3 h-3" />
+                        保底进度
+                      </span>
+                      <span className="font-mono" style={{ color: rarityConfig.color }}>
+                        {blindBoxPity[box.type].consecutiveNoHigh}/
+                        {config.pityConfig[box.type].threshold}
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                      <motion.div
+                        className="h-full rounded-full"
+                        style={{ backgroundColor: rarityConfig.color }}
+                        initial={false}
+                        animate={{
+                          width: `${Math.min(
+                            (blindBoxPity[box.type].consecutiveNoHigh /
+                              config.pityConfig[box.type].threshold) *
+                              100,
+                            100
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="text-xs text-white/40 text-center mt-1">
+                      累计开启: {blindBoxPity[box.type].totalOpened} 次
+                    </div>
+                  </div>
+                )}
+
+                {box.type === 'legendary' && (
+                  <div className="mb-3 text-xs text-white/40 text-center">
+                    <BarChart3 className="w-3 h-3 inline mr-1" />
+                    累计开启: {blindBoxPity[box.type].totalOpened} 次
+                  </div>
+                )}
 
                 <div className="text-xs text-white/40 text-center mb-4">
                   概率:
@@ -226,6 +275,28 @@ export function BlindBoxPage() {
               animate={{ opacity: 1, scale: 1 }}
               className="w-full"
             >
+              {triggeredPity && pityRarity && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex items-center justify-center gap-2 mb-4 px-4 py-3 rounded-lg border-2"
+                  style={{
+                    borderColor: config.rarities[pityRarity].color,
+                    backgroundColor: config.rarities[pityRarity].bgColor,
+                  }}
+                >
+                  <Shield
+                    className="w-5 h-5 animate-pulse"
+                    style={{ color: config.rarities[pityRarity].color }}
+                  />
+                  <span
+                    className="font-display font-bold"
+                    style={{ color: config.rarities[pityRarity].color }}
+                  >
+                    保底已触发！本次至少获得 {config.rarities[pityRarity].name} 品质零件
+                  </span>
+                </motion.div>
+              )}
               <h3 className="font-display text-xl font-bold text-center text-neon-green mb-6 glow-text-green">
                 恭喜获得以下零件！
               </h3>

@@ -127,6 +127,21 @@ export interface MissionWeights {
   durability: number;
 }
 
+export interface PityConfig {
+  threshold: number;
+}
+
+export interface BlindBoxPityState {
+  consecutiveNoHigh: number;
+  totalOpened: number;
+}
+
+export interface BlindBoxResult {
+  parts: Part[];
+  triggeredPity: boolean;
+  pityRarity: Rarity | null;
+}
+
 export interface GameConfig {
   rarities: Record<Rarity, RarityConfig>;
   setBonuses: Record<string, SetBonusConfig>;
@@ -134,6 +149,7 @@ export interface GameConfig {
   repairRules: RepairRules;
   missionWeights: Record<MissionType, MissionWeights>;
   recyclingRates: Record<Rarity, number>;
+  pityConfig: Record<Rarity, PityConfig>;
 }
 
 export interface GameState {
@@ -146,6 +162,7 @@ export interface GameState {
   assemblyPlans: AssemblyPlan[];
   config: GameConfig;
   selectedParts: Record<PartType, Part | null>;
+  blindBoxPity: Record<Rarity, BlindBoxPityState>;
 }
 
 export interface GameActions {
@@ -181,7 +198,7 @@ export interface GameActions {
   };
   calculateAdaptability: (robot: Robot, mission: Mission) => number;
   generateRandomPart: (minRarity?: Rarity) => Part;
-  openBlindBox: (type: Rarity, free?: boolean) => Part[];
+  openBlindBox: (type: Rarity, free?: boolean) => BlindBoxResult;
   loadFromStorage: () => void;
   resetGame: () => void;
 }

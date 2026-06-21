@@ -10,6 +10,7 @@ import type {
   RepairRecord,
   AssemblyPlan,
   GameConfig,
+  BlindBoxPityState,
 } from '../types';
 import {
   DEFAULT_CONFIG,
@@ -35,6 +36,16 @@ const EMPTY_SELECTED_PARTS: Record<PartType, Part | null> = {
   tool: null,
 };
 
+const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+const INITIAL_PITY_STATE: Record<Rarity, BlindBoxPityState> = {
+  common: { consecutiveNoHigh: 0, totalOpened: 0 },
+  uncommon: { consecutiveNoHigh: 0, totalOpened: 0 },
+  rare: { consecutiveNoHigh: 0, totalOpened: 0 },
+  epic: { consecutiveNoHigh: 0, totalOpened: 0 },
+  legendary: { consecutiveNoHigh: 0, totalOpened: 0 },
+};
+
 export const useGameStore = create<Store>()(
   persist(
     (set, get) => ({
@@ -47,6 +58,7 @@ export const useGameStore = create<Store>()(
       assemblyPlans: [],
       config: DEFAULT_CONFIG,
       selectedParts: { ...EMPTY_SELECTED_PARTS },
+      blindBoxPity: { ...INITIAL_PITY_STATE },
 
       addPart: (part) => set((state) => ({ parts: [...state.parts, part] })),
 
@@ -228,8 +240,8 @@ export const useGameStore = create<Store>()(
           state.addMaterials(rewards.materials);
 
           if (mission.rewards.blindBox) {
-            const bonusParts = state.openBlindBox(mission.rewards.blindBox, true);
-            bonusParts.forEach((p) => state.addPart(p));
+            const result = state.openBlindBox(mission.rewards.blindBox, true);
+            result.parts.forEach((p) => state.addPart(p));
           }
         }
 
@@ -270,18 +282,77 @@ export const useGameStore = create<Store>()(
         const price = BLIND_BOX_PRICES[type];
 
         if (!free && !state.spendCredits(price)) {
-          return [];
+          return { parts: [], triggeredPity: false, pityRarity: null };
+        }
+
+        const pityState = state.blindBoxPity[type];
+        const pityConfig = state.config.pityConfig[type];
+        const boxRarityIndex = RARITY_ORDER.indexOf(type);
+        const highRarityIndex = Math.min(boxRarityIndex + 1, RARITY_ORDER.length - 1);
+        const highRarity = RARITY_ORDER[highRarityIndex];
+
+        let triggeredPity = false;
+        let pityRarity: Rarity | null = null;
+
+        if (type !== 'legendary' && pityState.consecutiveNoHigh >= pityConfig.threshold) {
+          triggeredPity = true;
+          pityRarity = highRarity;
         }
 
         const parts: Part[] = [];
         const count = type === 'legendary' ? 5 : type === 'epic' ? 4 : type === 'rare' ? 3 : 2;
 
+        let hasHighRarity = false;
+
         for (let i = 0; i < count; i++) {
-          const part = generateRandomPart(state.config, type);
+          let part: Part;
+          if (triggeredPity && i === 0) {
+            part = generateRandomPart(state.config, highRarity);
+            hasHighRarity = true;
+          } else {
+            part = generateRandomPart(state.config, type);
+            if (RARITY_ORDER.indexOf(part.rarity) >= highRarityIndex) {
+              hasHighRarity = true;
+            }
+          }
           parts.push(part);
         }
 
-        return parts;
+        if (type !== 'legendary') {
+          if (hasHighRarity || triggeredPity) {
+            set((s) => ({
+              blindBoxPity: {
+                ...s.blindBoxPity,
+                [type]: {
+                  consecutiveNoHigh: 0,
+                  totalOpened: s.blindBoxPity[type].totalOpened + 1,
+                },
+              },
+            }));
+          } else {
+            set((s) => ({
+              blindBoxPity: {
+                ...s.blindBoxPity,
+                [type]: {
+                  consecutiveNoHigh: s.blindBoxPity[type].consecutiveNoHigh + 1,
+                  totalOpened: s.blindBoxPity[type].totalOpened + 1,
+                },
+              },
+            }));
+          }
+        } else {
+          set((s) => ({
+            blindBoxPity: {
+              ...s.blindBoxPity,
+              [type]: {
+                consecutiveNoHigh: 0,
+                totalOpened: s.blindBoxPity[type].totalOpened + 1,
+              },
+            },
+          }));
+        }
+
+        return { parts, triggeredPity, pityRarity };
       },
 
       loadFromStorage: () => {},
@@ -296,6 +367,7 @@ export const useGameStore = create<Store>()(
           repairRecords: [],
           assemblyPlans: [],
           selectedParts: { ...EMPTY_SELECTED_PARTS },
+          blindBoxPity: { ...INITIAL_PITY_STATE },
         }),
     }),
     {
@@ -309,6 +381,7 @@ export const useGameStore = create<Store>()(
         repairRecords: state.repairRecords,
         assemblyPlans: state.assemblyPlans,
         config: state.config,
+        blindBoxPity: state.blindBoxPity,
       }),
     }
   )

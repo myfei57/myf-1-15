@@ -122,6 +122,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     epic: 0.7,
     legendary: 0.8,
   },
+  pityConfig: {
+    common: { threshold: 10 },
+    uncommon: { threshold: 15 },
+    rare: { threshold: 20 },
+    epic: { threshold: 30 },
+    legendary: { threshold: 50 },
+  },
 };
 
 export const PART_TYPE_NAMES: Record<PartType, string> = {

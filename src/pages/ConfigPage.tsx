@@ -13,6 +13,7 @@ import {
   Plus,
   Trash2,
   AlertTriangle,
+  Shield,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { PageContainer } from '../components/PageContainer';
@@ -21,7 +22,7 @@ import { StatBar } from '../components/StatBar';
 import type { Rarity, MissionType, GameConfig } from '../types';
 import { DEFAULT_CONFIG } from '../data/defaultConfig';
 
-type TabType = 'rarities' | 'sets' | 'overload' | 'repair' | 'missions' | 'recycling';
+type TabType = 'rarities' | 'sets' | 'overload' | 'repair' | 'missions' | 'recycling' | 'pity';
 
 const TAB_CONFIG = [
   { id: 'rarities' as TabType, label: '稀有度', icon: Gem, color: 'text-neon-orange' },
@@ -30,6 +31,7 @@ const TAB_CONFIG = [
   { id: 'repair' as TabType, label: '返修规则', icon: Wrench, color: 'text-neon-green' },
   { id: 'missions' as TabType, label: '任务适配', icon: Target, color: 'text-neon-blue' },
   { id: 'recycling' as TabType, label: '材料回收', icon: Recycle, color: 'text-neon-green' },
+  { id: 'pity' as TabType, label: '保底设置', icon: Shield, color: 'text-neon-orange' },
 ];
 
 const MISSION_TYPE_NAMES: Record<MissionType, string> = {
@@ -729,6 +731,99 @@ export function ConfigPage() {
     </div>
   );
 
+  const renderPityTab = () => (
+    <div className="max-w-2xl">
+      <p className="text-white/60 text-sm mb-6">
+        配置各稀有度盲盒的保底阈值。连续未出高阶零件达到此次数后，下一次开启至少产出下一阶稀有度零件。
+      </p>
+
+      <div className="card p-6 space-y-6">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-12 h-12 rounded-xl bg-neon-orange/20 flex items-center justify-center">
+            <Shield className="w-6 h-6 text-neon-orange" />
+          </div>
+          <div>
+            <h3 className="font-display font-bold text-white text-lg">保底阈值设置</h3>
+            <p className="text-sm text-white/40">连续未出高阶零件达到阈值后触发保底</p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {RARITY_ORDER.filter((r) => r !== 'legendary').map((rarity) => {
+            const pity = editedConfig.pityConfig[rarity];
+            const rConfig = editedConfig.rarities[rarity];
+            const nextRarity = RARITY_ORDER[RARITY_ORDER.indexOf(rarity) + 1];
+            const nextRConfig = editedConfig.rarities[nextRarity];
+
+            return (
+              <div key={rarity} className="bg-background-tertiary rounded-xl p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: rConfig.color }}
+                    />
+                    <span className="font-medium text-white">{rConfig.name}盲盒</span>
+                    <span className="text-white/40 text-sm">→</span>
+                    <div
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: nextRConfig.color }}
+                    />
+                    <span className="font-medium text-sm" style={{ color: nextRConfig.color }}>
+                      保底{nextRConfig.name}
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-neon-orange">
+                    {pity.threshold} 次
+                  </span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <input
+                    type="range"
+                    min={1}
+                    max={100}
+                    value={pity.threshold}
+                    onChange={(e) =>
+                      handleConfigChange('pityConfig', {
+                        ...editedConfig.pityConfig,
+                        [rarity]: { threshold: parseInt(e.target.value) },
+                      })
+                    }
+                    className="flex-1 h-2 bg-background rounded-lg appearance-none cursor-pointer accent-neon-orange"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={pity.threshold}
+                    onChange={(e) =>
+                      handleConfigChange('pityConfig', {
+                        ...editedConfig.pityConfig,
+                        [rarity]: { threshold: parseInt(e.target.value) || 1 },
+                      })
+                    }
+                    className="w-20 px-3 py-1.5 bg-background border border-border-subtle rounded-lg text-white text-sm font-mono text-center focus:outline-none focus:border-neon-orange"
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="bg-background-tertiary rounded-xl p-4">
+          <p className="text-sm text-white/70 mb-2">保底规则说明</p>
+          <ul className="text-xs text-white/50 space-y-1 list-disc list-inside">
+            <li>基础盲盒：连续未出优秀零件达到阈值，下次至少获得优秀品质零件</li>
+            <li>进阶盲盒：连续未出稀有零件达到阈值，下次至少获得稀有品质零件</li>
+            <li>稀有盲盒：连续未出史诗零件达到阈值，下次至少获得史诗品质零件</li>
+            <li>史诗盲盒：连续未出传说零件达到阈值，下次至少获得传说品质零件</li>
+            <li>传说盲盒：始终产出传说品质零件，无需保底</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+
   const renderRecyclingTab = () => (
     <div className="max-w-2xl">
       <p className="text-white/60 text-sm mb-6">
@@ -834,6 +929,8 @@ export function ConfigPage() {
         return renderMissionsTab();
       case 'recycling':
         return renderRecyclingTab();
+      case 'pity':
+        return renderPityTab();
     }
   };
 
